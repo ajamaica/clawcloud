@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Infrastructure secrets
+infrastructure/defaults.json
+
+# Profile data (VPS runtime only)
+infrastructure/profiles.json
+
+# Claude Code
+.claude/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Customer data (VPS runtime only)
+infrastructure/customers/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Archives
+_archived_*/

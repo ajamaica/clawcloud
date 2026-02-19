@@ -1,0 +1,63 @@
+{
+  "auth": {
+    "profiles": {
+      "openrouter:default": {
+        "provider": "openrouter",
+        "mode": "api_key"
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "{{MODEL}}"
+      },
+      "workspace": "/home/node/.openclaw/workspace",
+      "maxConcurrent": {{MAX_CONCURRENT}},
+      "subagents": {
+        "maxConcurrent": {{SUBAGENT_MAX_CONCURRENT}}
+      }
+    }
+  },
+  "messages": {
+    "ackReactionScope": "group-mentions"
+  },
+  "commands": {
+    "native": "auto",
+    "nativeSkills": "auto"
+  },
+  "hooks": {
+    "internal": {
+      "enabled": true,
+      "entries": {
+        "session-memory": { "enabled": true },
+        "command-logger": { "enabled": true }
+      }
+    }
+  },
+  "channels": {
+    "whatsapp": {
+      "dmPolicy": "open",
+      "allowFrom": ["*"],
+      "groupPolicy": "disabled",
+      "sendReadReceipts": true,
+      "ackReaction": { "emoji": "\ud83d\udc40", "direct": true, "group": "never" }
+    }
+  },
+  "gateway": {
+    "port": 18789,
+    "bind": "lan",
+    "trustedProxies": ["172.17.0.0/16", "127.0.0.1"],
+    "auth": {
+      "mode": "token",
+      "token": "{{GATEWAY_TOKEN}}"
+    },
+    "controlUi": {
+      "allowInsecureAuth": false,
+      "allowedOrigins": ["https://{{DOMAIN}}", "https://*.{{DOMAIN}}"]
+    }
+  },
+  "plugins": {
+    "entries": {}
+  }
+}

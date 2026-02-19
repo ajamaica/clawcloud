@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClawCloud Admin</title>
+  <link href="/tailwind.min.css" rel="stylesheet">
+  <style>
+    body { background: #f3f4f6; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .status-running { background: #10b981; }
+    .status-stopped { background: #ef4444; }
+    .status-other { background: #f59e0b; }
+    .modal-backdrop { background: rgba(0,0,0,0.4); }
+    pre.logs { max-height: 500px; overflow-y: auto; font-size: 12px; line-height: 1.4; }
+    .btn { transition: all 0.15s ease; }
+    .fade-in { animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Top Bar -->
+  <nav class="bg-white shadow-sm border-b border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <h1 class="text-xl font-bold text-gray-900">ClawCloud Admin</h1>
+        <span class="text-xs bg-gray-100 text-gray-500 px-2 py-1 rounded">internal</span>
+      </div>
+      <div id="health-bar" class="flex items-center space-x-4 text-sm text-gray-500">
+        <span id="health-mem">Memory: --</span>
+        <span id="health-disk">Disk: --</span>
+        <span id="health-containers">Containers: --</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Customers Section -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 fade-in">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-gray-800">Customers</h2>
+        <div class="flex items-center space-x-2">
+          <button onclick="loadCustomers()" class="btn text-sm text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded border border-gray-200 hover:border-gray-300">Refresh</button>
+          <button onclick="openModal('provision-modal')" class="btn text-sm text-white bg-gray-900 hover:bg-gray-700 px-4 py-1.5 rounded">+ New Customer</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full">
+          <thead>
+            <tr class="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th class="px-6 py-3">Status</th>
+              <th class="px-6 py-3">Customer</th>
+              <th class="px-6 py-3">Container</th>
+              <th class="px-6 py-3">Model</th>
+              <th class="px-6 py-3">Created</th>
+              <th class="px-6 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="customers-table" class="divide-y divide-gray-100">
+            <tr><td colspan="6" class="px-6 py-8 text-center text-gray-400">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Settings Section -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 fade-in">
+      <div class="px-6 py-4 border-b border-gray-200">
+        <h2 class="text-lg font-semibold text-gray-800">Default Settings</h2>
+        <p class="text-sm text-gray-500 mt-1">Applied to new customers on provision</p>
+      </div>
+      <div class="px-6 py-4 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Default Model</label>
+            <input id="settings-model" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Docker Image</label>
+            <input id="settings-image" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Max Concurrent Agents</label>
+            <input id="settings-maxConcurrent" type="number" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Max Concurrent Subagents</label>
+            <input id="settings-subagentMaxConcurrent" type="number" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none">
+          </div>
+        </div>
+        <div class="border-t border-gray-100 pt-4 mt-4">
+          <h3 class="text-sm font-semibold text-gray-700 mb-3">API Keys</h3>
+          <div class="grid grid-cols-1 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">OpenRouter Key</label>
+              <div class="flex space-x-2">
+                <input id="settings-key" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm bg-gray-50 text-gray-500 font-mono" disabled>
+                <button onclick="toggleKeyEdit('settings-key')" class="btn text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-100 whitespace-nowrap">Edit</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex justify-end pt-2">
+          <button onclick="saveSettings()" class="btn text-sm text-white bg-gray-900 hover:bg-gray-700 px-4 py-1.5 rounded">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Provision Modal -->
+  <div id="provision-modal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-gray-800">Provision New Customer</h3>
+        <button onclick="closeModal('provision-modal')" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="px-6 py-4 space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Customer ID</label>
+          <input id="prov-id" type="text" placeholder="acme-corp" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none">
+          <p class="text-xs text-gray-400 mt-1">Lowercase, hyphens allowed</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Bot Token</label>
+          <input id="prov-bot" type="text" placeholder="xoxb-..." class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">App Token</label>
+          <input id="prov-app" type="text" placeholder="xapp-..." class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none">
+        </div>
+        <div id="prov-error" class="text-sm text-red-600 hidden"></div>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-200 flex justify-end space-x-2">
+        <button onclick="closeModal('provision-modal')" class="btn text-sm text-gray-600 hover:text-gray-800 px-4 py-1.5 rounded border border-gray-200">Cancel</button>
+        <button id="prov-submit" onclick="provisionCustomer()" class="btn text-sm text-white bg-gray-900 hover:bg-gray-700 px-4 py-1.5 rounded">Provision</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logs Modal -->
+  <div id="logs-modal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl mx-4">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-gray-800">Logs: <span id="logs-title" class="text-gray-500"></span></h3>
+        <button onclick="closeModal('logs-modal')" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="px-6 py-4">
+        <pre id="logs-content" class="logs bg-gray-900 text-green-400 p-4 rounded font-mono text-xs whitespace-pre-wrap">Loading...</pre>
+      </div>
+      <div class="px-6 py-3 border-t border-gray-200 flex justify-end">
+        <button onclick="closeModal('logs-modal')" class="btn text-sm text-gray-600 hover:text-gray-800 px-4 py-1.5 rounded border border-gray-200">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Config Modal -->
+  <div id="config-modal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl mx-4">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-gray-800">Config: <span id="config-title" class="text-gray-500"></span></h3>
+        <button onclick="closeModal('config-modal')" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="px-6 py-4">
+        <textarea id="config-editor" class="w-full h-96 border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:ring-1 focus:ring-gray-400 focus:border-gray-400 outline-none" spellcheck="false"></textarea>
+        <div id="config-error" class="text-sm text-red-600 mt-2 hidden"></div>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-200 flex justify-between">
+        <p class="text-xs text-gray-400 py-1">Restart the customer's container after saving for changes to take effect</p>
+        <div class="flex space-x-2">
+          <button onclick="closeModal('config-modal')" class="btn text-sm text-gray-600 hover:text-gray-800 px-4 py-1.5 rounded border border-gray-200">Cancel</button>
+          <button onclick="saveConfig()" class="btn text-sm text-white bg-gray-900 hover:bg-gray-700 px-4 py-1.5 rounded">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirm Modal -->
+  <div id="delete-modal" class="fixed inset-0 modal-backdrop hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+      <div class="px-6 py-4 border-b border-gray-200">
+        <h3 class="text-lg font-semibold text-gray-800">Delete Customer</h3>
+      </div>
+      <div class="px-6 py-4">
+        <p class="text-sm text-gray-600">Are you sure you want to delete <strong id="delete-name"></strong>? The container will be stopped and removed. Customer data will be archived, not permanently deleted.</p>
+      </div>
+      <div class="px-6 py-4 border-t border-gray-200 flex justify-end space-x-2">
+        <button onclick="closeModal('delete-modal')" class="btn text-sm text-gray-600 hover:text-gray-800 px-4 py-1.5 rounded border border-gray-200">Cancel</button>
+        <button id="delete-confirm" onclick="confirmDelete()" class="btn text-sm text-white bg-red-600 hover:bg-red-700 px-4 py-1.5 rounded">Delete</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+let currentConfigId = null;
+let currentDeleteId = null;
+
+// --- HTML escaping ---
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// --- API helpers ---
+
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch('/api' + path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+// --- Load data ---
+
+async function loadHealth() {
+  try {
+    const h = await api('GET', '/health');
+    document.getElementById('health-mem').textContent =
+      `Memory: ${h.memory.usedMB}MB / ${h.memory.totalMB}MB`;
+    document.getElementById('health-disk').textContent =
+      `Disk: ${h.disk.used} / ${h.disk.total} (${h.disk.percent})`;
+    document.getElementById('health-containers').textContent =
+      `Containers: ${h.containersRunning}`;
+  } catch (e) {
+    console.error('Health load failed:', e);
+  }
+}
+
+async function loadCustomers() {
+  try {
+    const customers = await api('GET', '/customers');
+    const tbody = document.getElementById('customers-table');
+
+    if (customers.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-gray-400">No customers yet. Click "+ New Customer" to provision one.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = customers.map(c => {
+      const isRunning = c.status === 'running';
+      const dotClass = isRunning ? 'status-running' : (c.status === 'exited' ? 'status-stopped' : 'status-other');
+      const statusLabel = escapeHtml(c.status.charAt(0).toUpperCase() + c.status.slice(1));
+      const modelShort = escapeHtml(c.model.split('/').pop());
+      const created = escapeHtml(c.created.substring(0, 10));
+      const safeId = escapeHtml(c.id);
+      const safeContainer = escapeHtml(c.container);
+      // Encode ID for use in onclick attributes (prevent quote breakout)
+      const attrId = c.id.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+      return `
+        <tr class="hover:bg-gray-50">
+          <td class="px-6 py-3">
+            <span class="flex items-center space-x-2">
+              <span class="status-dot ${dotClass}"></span>
+              <span class="text-sm text-gray-600">${statusLabel}</span>
+            </span>
+          </td>
+          <td class="px-6 py-3 text-sm font-medium text-gray-900">${safeId}</td>
+          <td class="px-6 py-3 text-sm text-gray-500 font-mono">${safeContainer}</td>
+          <td class="px-6 py-3 text-sm text-gray-500">${modelShort}</td>
+          <td class="px-6 py-3 text-sm text-gray-500">${created}</td>
+          <td class="px-6 py-3 text-right space-x-1">
+            ${isRunning
+              ? `<button onclick="customerAction('${attrId}', 'stop')" class="btn text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-100">Stop</button>`
+              : `<button onclick="customerAction('${attrId}', 'start')" class="btn text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-100">Start</button>`
+            }
+            <button onclick="customerAction('${attrId}', 'restart')" class="btn text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-100">Restart</button>
+            <button onclick="openLogs('${attrId}')" class="btn text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-100">Logs</button>
+            <button onclick="openConfig('${attrId}')" class="btn text-xs px-2 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-100">Config</button>
+            <button onclick="openDeleteModal('${attrId}')" class="btn text-xs px-2 py-1 rounded border border-red-200 text-red-600 hover:bg-red-50">Delete</button>
+          </td>
+        </tr>`;
+    }).join('');
+  } catch (e) {
+    console.error('Customer load failed:', e);
+  }
+}
+
+async function loadSettings() {
+  try {
+    const s = await api('GET', '/settings');
+    document.getElementById('settings-model').value = s.model || '';
+    document.getElementById('settings-image').value = s.dockerImage || '';
+    document.getElementById('settings-maxConcurrent').value = s.maxConcurrent || 4;
+    document.getElementById('settings-subagentMaxConcurrent').value = s.subagentMaxConcurrent || 8;
+    document.getElementById('settings-key').value = s.openrouterKey || '';
+  } catch (e) {
+    console.error('Settings load failed:', e);
+  }
+}
+
+// --- Actions ---
+
+async function customerAction(id, action) {
+  try {
+    await api('POST', `/customers/${id}/${action}`);
+    loadCustomers();
+    loadHealth();
+  } catch (e) {
+    alert('Action failed: ' + e.message);
+  }
+}
+
+async function provisionCustomer() {
+  const btn = document.getElementById('prov-submit');
+  const errEl = document.getElementById('prov-error');
+  errEl.classList.add('hidden');
+  btn.disabled = true;
+  btn.textContent = 'Provisioning...';
+
+  try {
+    await api('POST', '/customers', {
+      customerId: document.getElementById('prov-id').value.trim(),
+      botToken: document.getElementById('prov-bot').value.trim(),
+      appToken: document.getElementById('prov-app').value.trim(),
+    });
+    closeModal('provision-modal');
+    document.getElementById('prov-id').value = '';
+    document.getElementById('prov-bot').value = '';
+    document.getElementById('prov-app').value = '';
+    loadCustomers();
+    loadHealth();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Provision';
+  }
+}
+
+async function openLogs(id) {
+  document.getElementById('logs-title').textContent = id;
+  document.getElementById('logs-content').textContent = 'Loading...';
+  openModal('logs-modal');
+  try {
+    const data = await api('GET', `/customers/${id}/logs?lines=200`);
+    // Strip ANSI escape codes for readability
+    const clean = data.logs.replace(/\x1b\[[0-9;]*m/g, '');
+    document.getElementById('logs-content').textContent = clean;
+    // Scroll to bottom
+    const pre = document.getElementById('logs-content');
+    pre.scrollTop = pre.scrollHeight;
+  } catch (e) {
+    document.getElementById('logs-content').textContent = 'Failed to load logs: ' + e.message;
+  }
+}
+
+async function openConfig(id) {
+  currentConfigId = id;
+  document.getElementById('config-title').textContent = id;
+  document.getElementById('config-editor').value = 'Loading...';
+  document.getElementById('config-error').classList.add('hidden');
+  openModal('config-modal');
+  try {
+    const data = await api('GET', `/customers/${id}/config`);
+    // Pretty-print the JSON
+    const pretty = JSON.stringify(JSON.parse(data.config), null, 2);
+    document.getElementById('config-editor').value = pretty;
+  } catch (e) {
+    document.getElementById('config-editor').value = 'Failed to load: ' + e.message;
+  }
+}
+
+async function saveConfig() {
+  const errEl = document.getElementById('config-error');
+  errEl.classList.add('hidden');
+  const raw = document.getElementById('config-editor').value;
+
+  try {
+    JSON.parse(raw); // Validate locally first
+  } catch (e) {
+    errEl.textContent = 'Invalid JSON: ' + e.message;
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  try {
+    await api('PUT', `/customers/${currentConfigId}/config`, { config: raw });
+    closeModal('config-modal');
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  }
+}
+
+async function saveSettings() {
+  try {
+    const updates = {
+      model: document.getElementById('settings-model').value,
+      dockerImage: document.getElementById('settings-image').value,
+      maxConcurrent: parseInt(document.getElementById('settings-maxConcurrent').value) || 4,
+      subagentMaxConcurrent: parseInt(document.getElementById('settings-subagentMaxConcurrent').value) || 8,
+    };
+    // Only send key updates if the field was edited (not masked)
+    const keyFields = [
+      { id: 'settings-key', param: 'openrouterKey' },
+    ];
+    for (const kf of keyFields) {
+      const el = document.getElementById(kf.id);
+      if (!el.disabled && el.value && !el.value.includes('...')) {
+        updates[kf.param] = el.value;
+      }
+    }
+    await api('PUT', '/settings', updates);
+    // Reset key fields to read-only
+    keyFields.forEach(kf => {
+      const el = document.getElementById(kf.id);
+      el.disabled = true;
+      el.classList.add('bg-gray-50', 'text-gray-500');
+      el.classList.remove('bg-white', 'text-gray-900');
+    });
+    loadSettings();
+  } catch (e) {
+    alert('Failed to save: ' + e.message);
+  }
+}
+
+function toggleKeyEdit(fieldId) {
+  const el = document.getElementById(fieldId);
+  if (el.disabled) {
+    el.disabled = false;
+    el.value = '';
+    el.placeholder = 'Paste new key...';
+    el.classList.remove('bg-gray-50', 'text-gray-500');
+    el.classList.add('bg-white', 'text-gray-900');
+    el.focus();
+  } else {
+    el.disabled = true;
+    el.classList.add('bg-gray-50', 'text-gray-500');
+    el.classList.remove('bg-white', 'text-gray-900');
+    loadSettings();
+  }
+}
+
+function openDeleteModal(id) {
+  currentDeleteId = id;
+  document.getElementById('delete-name').textContent = id;
+  openModal('delete-modal');
+}
+
+async function confirmDelete() {
+  try {
+    await api('DELETE', `/customers/${currentDeleteId}`);
+    closeModal('delete-modal');
+    loadCustomers();
+    loadHealth();
+  } catch (e) {
+    alert('Delete failed: ' + e.message);
+  }
+}
+
+// --- Modal helpers ---
+
+function openModal(id) {
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+// Close modals on backdrop click
+document.querySelectorAll('.modal-backdrop').forEach(el => {
+  el.addEventListener('click', (e) => {
+    if (e.target === el) el.classList.add('hidden');
+  });
+});
+
+// Close modals on Escape
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+  }
+});
+
+// --- Init ---
+
+loadHealth();
+loadCustomers();
+loadSettings();
+
+// Auto-refresh every 30 seconds
+setInterval(() => { loadHealth(); loadCustomers(); }, 30000);
+</script>
+
+</body>
+</html>

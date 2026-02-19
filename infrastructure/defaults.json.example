@@ -1,0 +1,9 @@
+{
+  "domain": "yourdomain.com",
+  "model": "openrouter/anthropic/claude-sonnet-4",
+  "openrouterKey": "sk-or-v1-your-openrouter-api-key",
+  "maxConcurrent": 4,
+  "subagentMaxConcurrent": 8,
+  "dockerImage": "ghcr.io/openclaw/openclaw:latest",
+  "adminPassword": "choose-a-strong-admin-password"
+}
