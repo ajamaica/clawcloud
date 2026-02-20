@@ -7,7 +7,7 @@ const express = require('express');
 const path = require('path');
 
 const app = express();
-const PORT = 9000;
+const PORT = parseInt(process.env.PORT, 10) || 9000;
 
 // ─── Body parsing ────────────────────────────────────────────────────────
 
@@ -60,9 +60,20 @@ app.use(requireAdmin, express.static(path.join(__dirname, 'public')));
 // ─── Cache initialization ────────────────────────────────────────────────
 // Load profiles from local JSON file into memory on startup.
 
-const { rebuildUserCaches, loadProfilesFromDisk } = require('./lib/cache');
+const fs = require('fs');
+const { rebuildUserCaches, loadProfilesFromDisk, BASE_DIR, CUSTOMERS_DIR, TEMPLATES_DIR } = require('./lib/cache');
+
+function ensureDataDirs() {
+  for (const dir of [BASE_DIR, CUSTOMERS_DIR, TEMPLATES_DIR]) {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+      console.log(`Created data directory: ${dir}`);
+    }
+  }
+}
 
 function initializeCache() {
+  ensureDataDirs();
   const profiles = loadProfilesFromDisk();
   rebuildUserCaches(profiles);
   console.log(`Cache initialized: ${profiles.length} profiles loaded from profiles.json`);

@@ -43,9 +43,19 @@ function regenerateCaddy() {
     const tmp = CADDYFILE + '.tmp';
     fs.writeFileSync(tmp, caddy);
     fs.renameSync(tmp, CADDYFILE);
-    execSync('systemctl reload caddy 2>/dev/null', { timeout: 5000 });
+    try {
+      execSync('systemctl reload caddy 2>/dev/null', { timeout: 5000 });
+    } catch {
+      // Caddy/systemctl may not be available (e.g. App Platform deployment)
+      console.warn('Caddy reload skipped — systemctl not available');
+    }
   } catch (e) {
-    console.error('Failed to regenerate Caddy:', e.message);
+    // Caddyfile path may not be writable (e.g. App Platform deployment)
+    if (e.code === 'ENOENT' || e.code === 'EACCES' || e.code === 'EROFS') {
+      console.warn('Caddy config write skipped — path not writable:', CADDYFILE);
+    } else {
+      console.error('Failed to regenerate Caddy:', e.message);
+    }
   }
 }
 

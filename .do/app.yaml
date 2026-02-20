@@ -1,0 +1,22 @@
+name: clawcloud
+
+services:
+  - name: dashboard
+    dockerfile_path: infrastructure/dashboard/Dockerfile
+    source_dir: infrastructure/dashboard
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: basic-xxs
+    routes:
+      - path: /
+    envs:
+      - key: NODE_ENV
+        value: "production"
+      - key: DATA_DIR
+        value: "/data/clawcloud"
+      - key: VPS_SHARED_SECRET
+        type: SECRET
+        value: "REPLACE_WITH_YOUR_SECRET"
+      - key: ADMIN_PASSWORD
+        type: SECRET
+        value: "REPLACE_WITH_YOUR_PASSWORD"

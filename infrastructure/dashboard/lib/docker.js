@@ -5,8 +5,23 @@
 
 const { spawnSync } = require('child_process');
 
+/** Check if Docker is available on this host. */
+let _dockerAvailable = null;
+function isDockerAvailable() {
+  if (_dockerAvailable !== null) return _dockerAvailable;
+  try {
+    const result = spawnSync('docker', ['info'], { encoding: 'utf8', timeout: 5000 });
+    _dockerAvailable = result.status === 0;
+  } catch {
+    _dockerAvailable = false;
+  }
+  if (!_dockerAvailable) console.warn('Docker not available — container operations will be no-ops');
+  return _dockerAvailable;
+}
+
 /** Run a docker command with array args (no shell interpolation). */
 function dockerSpawn(args, timeout = 15000) {
+  if (!isDockerAvailable()) throw new Error('Docker is not available on this host');
   const result = spawnSync('docker', args, {
     encoding: 'utf8',
     timeout,

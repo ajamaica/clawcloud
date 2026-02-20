@@ -7,11 +7,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const BASE_DIR = '/data/clawcloud';
+const BASE_DIR = process.env.DATA_DIR || '/data/clawcloud';
 const DEFAULTS_PATH = path.join(BASE_DIR, 'defaults.json');
 const CUSTOMERS_DIR = path.join(BASE_DIR, 'customers');
 const TEMPLATES_DIR = path.join(BASE_DIR, 'templates');
-const CADDYFILE = '/etc/caddy/Caddyfile';
+const CADDYFILE = process.env.CADDYFILE_PATH || '/etc/caddy/Caddyfile';
 const PROFILES_PATH = path.join(BASE_DIR, 'profiles.json');
 const PORT_START = 18001;
 
@@ -28,7 +28,17 @@ function readDefaults() {
 }
 
 function getCachedDefaults() {
-  if (!_defaultsCache) _defaultsCache = readDefaults();
+  if (!_defaultsCache) {
+    const fromDisk = readDefaults();
+    // Environment variables override defaults.json — enables App Platform deployment
+    // without requiring the file on disk.
+    if (process.env.ADMIN_PASSWORD) fromDisk.adminPassword = process.env.ADMIN_PASSWORD;
+    if (process.env.DOMAIN) fromDisk.domain = process.env.DOMAIN;
+    if (process.env.OPENROUTER_KEY) fromDisk.openrouterKey = process.env.OPENROUTER_KEY;
+    if (process.env.MODEL) fromDisk.model = process.env.MODEL;
+    if (process.env.DOCKER_IMAGE) fromDisk.dockerImage = process.env.DOCKER_IMAGE;
+    _defaultsCache = fromDisk;
+  }
   return _defaultsCache;
 }
 
